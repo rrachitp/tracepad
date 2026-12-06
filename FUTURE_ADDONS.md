@@ -9,7 +9,9 @@ Each item lists why it matters, where the code goes, a suggested approach and ho
 2. Keep the layering: `Tracepad.Theme` and `Tracepad.Core` must not reference Avalonia. Windows-only code lives in
    `src/Tracepad.Core/Sources/Windows/`, is marked `[SupportedOSPlatform("windows")]` and degrades gracefully
    (feature flag off plus a note in `ISystemSource.Notes`) when an API fails or needs elevation.
-3. Every new data point needs a `DemoSource` equivalent so the UI, screenshots and tests work everywhere.
+3. Every new data point needs a `DemoSource` equivalent so the UI, screenshots and tests work everywhere. Saved
+   history has `DemoHistory` (seeded into a temp folder in demo mode); the Windows tray has `FakeTray` in tests and
+   `PreviewTray` in the screenshot tool.
 4. Definition of done for every item:
    - `dotnet format Tracepad.slnx --verify-no-changes` and `dotnet build -c Release` are clean (warnings are errors).
    - New logic has unit tests; new UI has a case in `tests/Tracepad.Tests/Ui/UiSmokeTests.cs`.
@@ -28,42 +30,23 @@ Priorities: **P1** next release, **P2** soon, **P3** later.
 
 ## P1
 
-### F1. GPU usage per process
-- **Why:** GPU-heavy apps (games, browsers, AI tools) are a common cause of slowdowns and are invisible today.
-- **Where:** `Sources/Windows/PdhGpuCounters.cs` (new), `WindowsSource.cs`, `Model/Samples.cs` (`RawProcess.GpuPercent`,
-  `SystemStats.GpuPercent`), `RateCalculator`, `DemoSource`, Overview tile + chart, Processes column, `SlowdownDetector` (`EventKind.HighGpu`).
-- **Approach:** PDH wildcard counter `\GPU Engine(*)\Utilization Percentage` via `PdhAddEnglishCounter` +
-  `PdhGetFormattedCounterArray`. Instance names look like `pid_1234_luid_..._engtype_3D`. Sum per PID across engines,
-  and take the max across engine types for the system total. Dedicated memory comes from `\GPU Process Memory(*)\Dedicated Usage`.
-- **Done when:** a GPU column and tile appear on Windows, hidden when the counters are missing; parser unit tests use
-  sample instance names; the demo shows a GPU spike.
+### F16. "Start with Windows" switch
+- **Why:** background mode and saved history are most useful when tracepad starts at sign-in; today users must add it
+  to startup themselves.
+- **Where:** `Platform/AutoStart.cs` (new), Settings › Notifications and background, `StartupOptions` (`--minimized`).
+- **Approach:** write or remove `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\tracepad` with the quoted path of
+  `Environment.ProcessPath` plus `--minimized`; `--minimized` behaves like "Start hidden" for that launch only. Never
+  touch other Run values. Show the toggle only on Windows; reflect the real registry state when Settings opens.
+- **Done when:** toggling adds and removes exactly one value (unit tested against a fake registry wrapper), and the
+  Startup page lists tracepad like any other app.
 
-### F2. Alert rules and Windows notifications
-- **Why:** the timeline is useful after the fact; users also want to be told when a slowdown starts.
-- **Where:** `Core/Analysis/AlertRules.cs` (new), `AppSettings` (rules list), Settings page section, `App/Platform/Notifications.cs`.
-- **Approach:** subscribe to `SlowdownDetector.EventRaised`; rules filter on kind, minimum duration and process name,
-  with a cooldown per rule. Use Windows toast notifications through the Windows App SDK app-notification API, or a tray
-  balloon fallback. In-app toasts are the cross-platform fallback.
-- **Done when:** rules can be added and removed in Settings, persist, respect cooldowns (unit tested with a fake
-  clock), and notifications never fire more than once per cooldown.
-
-### F3. Keep the timeline and history across sessions
-- **Why:** slowdowns often happen while the app is closed or minimised; history disappears on restart.
-- **Where:** `Core/Storage/HistoryStore.cs` (new), `SystemMonitor`, Timeline page (date range picker).
-- **Approach:** append-only JSON Lines files per day in `%LOCALAPPDATA%\tracepad\history\`, holding minute-level
-  aggregates (avg/max per metric plus top 3 processes) and all warning events. Rotate after a configurable number of
-  days (default 7). Use SQLite (`Microsoft.Data.Sqlite`) only if queries become complex.
-- **Done when:** events survive a restart; files are size-capped; a corrupt line is skipped, not fatal (tested);
-  Settings shows the disk space used and a "Clear history" button that asks first.
-
-### F4. Background mode with tray icon
-- **Why:** a monitor is most useful when it keeps recording while the window is closed.
-- **Where:** `App.axaml` (`TrayIcon`), `MainWindow` (close to tray option), `AppSettings` (`StartMinimized`, `CloseToTray`).
-- **Approach:** Avalonia `TrayIcon` with a menu (Open, Pause, Quit) and a tooltip showing live CPU and memory. Lower
-  the sampling interval to 2 s while hidden.
-- **Done when:** closing the window keeps sampling when enabled; Quit really exits and disposes the ETW session.
-
-## P2
+### F17. Notification actions and an alert log
+- **Why:** a notification should lead somewhere useful, and alerts that fired while away should be reviewable.
+- **Where:** `AppState.OnAlert`, Timeline page (an "Alerts" filter), `HistoryStore` (new `alert` line type).
+- **Approach:** clicking a notification already opens the Timeline; select and scroll to the matching event (store
+  the event ID with the last notification). Save fired alerts as history lines and show them as a filter on the
+  Timeline. Optional: "Snooze rule for 1 hour" from the rule list.
+- **Done when:** an alert raised while hidden is visible after reopening, and the clicked one is highlighted.
 
 ### F5. Richer process details
 - **Where:** `Sources/Windows/ProcessDetails.cs` (new), Processes details pane.
@@ -71,6 +54,15 @@ Priorities: **P1** next release, **P2** soon, **P3** later.
   `ProcessCommandLineInformation`), the user (`OpenProcessToken` + `LookupAccountSid`), the handle count
   (`GetProcessHandleCount`) and the signature state (`WinVerifyTrust`). Cache by `ProcessKey`.
 - **Done when:** the details pane shows these fields or "Not available" without stalling the UI thread (load on a background task).
+
+### F18. GPU details
+- **Where:** `GpuUsage` (keep the per-engine-type breakdown), Processes details pane, Overview GPU card.
+- **Approach:** the PDH instance names already carry the engine type (`3D`, `VideoDecode`, `Copy`, `Compute_0`…) and
+  the adapter LUID. Keep a per-process breakdown by engine type and show it in the details pane; show the adapter
+  name (DXGI `IDXGIFactory1::EnumAdapters1`, matched by LUID) when there's more than one GPU.
+- **Done when:** a video player shows "Video decode" as its busiest engine and laptops with two GPUs show both.
+
+## P2
 
 ### F6. Process actions: priority, affinity, suspend/resume
 - **Where:** `IProcessController` (new methods), `WindowsSource`, a details pane menu.
@@ -124,5 +116,8 @@ slowdowns (live region), and check keyboard-only end-to-end flows (end task, tog
 ---
 
 ## Done
+- v0.2.0: F1 GPU usage per process (PDH GPU Engine counters, GPU tile/chart/column, "GPU is busy" event), F2 alert
+  rules with cooldowns and Windows notifications through the notification-area icon, F3 saved history (JSON Lines
+  day files, last 24 hours / 7 days on the Timeline), F4 background mode with Open/Pause/Quit tray menu.
 - v0.1.0: overview, processes (tree/list), startup apps, slowdown timeline, Material You theme engine, accessibility
   settings, CLI, CSV export, demo mode, headless UI tests, CI on Windows and Linux.

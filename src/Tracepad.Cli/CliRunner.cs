@@ -13,7 +13,7 @@ public static class CliRunner
         tracepad-cli: command-line companion to the tracepad desktop app.
 
         Usage:
-          tracepad-cli snapshot [--top N] [--sort cpu|memory|disk] [--demo]
+          tracepad-cli snapshot [--top N] [--sort cpu|memory|gpu|disk] [--demo]
           tracepad-cli watch [--seconds N] [--demo]
           tracepad-cli export processes|history|timeline --out FILE [--seconds N] [--demo]
           tracepad-cli startup [--demo]
@@ -85,9 +85,9 @@ public static class CliRunner
             return null;
         }
 
-        if (sort is not ("cpu" or "memory" or "disk"))
+        if (sort is not ("cpu" or "memory" or "gpu" or "disk"))
         {
-            error = "--sort must be cpu, memory or disk.";
+            error = "--sort must be cpu, memory, gpu or disk.";
             return null;
         }
 
@@ -186,6 +186,7 @@ public static class CliRunner
     {
         var s = snapshot.System;
         await stdout.WriteLineAsync($"CPU {Format.Percent(s.CpuPercent)} · Memory {Format.Bytes(s.MemoryUsed)} / {Format.Bytes(s.MemoryTotal)} · " +
+                                    (s.GpuPercent is { } gpu ? $"GPU {Format.Percent(gpu)} · " : "") +
                                     $"Disk {Format.Rate(s.DiskPerSec)} · Network {Format.Rate(s.NetPerSec)} · {s.ProcessCount} processes");
         await stdout.WriteLineAsync();
         await stdout.WriteLineAsync($"{"PID",7}  {"CPU",6}  {"MEMORY",10}  {"DISK",12}  NAME");
@@ -193,6 +194,7 @@ public static class CliRunner
         {
             "memory" => snapshot.Processes.OrderByDescending(p => p.WorkingSet),
             "disk" => snapshot.Processes.OrderByDescending(p => p.DiskPerSec ?? 0),
+            "gpu" => snapshot.Processes.OrderByDescending(p => p.GpuPercent ?? 0),
             _ => snapshot.Processes.OrderByDescending(p => p.CpuPercent),
         };
         foreach (var p in rows.Take(options.Top))

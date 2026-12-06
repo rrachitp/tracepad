@@ -2,7 +2,7 @@ using Tracepad.Core.Model;
 
 namespace Tracepad.Core.Analysis;
 
-public enum EventKind { HighCpu, MemoryPressure, DiskBusy, ProcessHog, MemoryGrowth, ProcessStarted, ProcessExited }
+public enum EventKind { HighCpu, MemoryPressure, DiskBusy, ProcessHog, MemoryGrowth, ProcessStarted, ProcessExited, HighGpu }
 
 public enum EventSeverity { Info, Warning, Critical }
 
@@ -32,6 +32,11 @@ public sealed class TimelineEvent
     public IReadOnlyList<Culprit> Culprits { get; internal set; }
     public double Peak { get; internal set; }
 
+    /// <summary>Rebuilds a finished event loaded from saved history.</summary>
+    public static TimelineEvent Restore(long id, EventKind kind, EventSeverity severity, DateTimeOffset start, DateTimeOffset end,
+        string title, string detail, double peak, IReadOnlyList<Culprit> culprits) =>
+        new(id, kind, severity, start, title, detail, culprits) { End = end, Peak = peak };
+
     public bool IsOngoing => End is null && Kind is not (EventKind.ProcessStarted or EventKind.ProcessExited);
 
     public TimeSpan Duration(DateTimeOffset now) => (End ?? now) - Start;
@@ -46,6 +51,8 @@ public sealed record DetectorOptions
     public double DiskBusyPercent { get; init; } = 90;
     public double DiskBusyBytesPerSec { get; init; } = 200 * 1024 * 1024;
     public double ProcessHogPercent { get; init; } = 50;
+    public double GpuHighPercent { get; init; } = 90;
+    public double GpuClearPercent { get; init; } = 70;
     public TimeSpan SustainFor { get; init; } = TimeSpan.FromSeconds(5);
     public TimeSpan ClearAfter { get; init; } = TimeSpan.FromSeconds(3);
     public TimeSpan HogSustainFor { get; init; } = TimeSpan.FromSeconds(10);
@@ -62,6 +69,8 @@ public sealed record DetectorOptions
         MemoryClearPercent = Math.Clamp(Math.Min(MemoryClearPercent, MemoryHighPercent - 1), 0, 99),
         DiskBusyPercent = Math.Clamp(DiskBusyPercent, 10, 100),
         ProcessHogPercent = Math.Clamp(ProcessHogPercent, 5, 100),
+        GpuHighPercent = Math.Clamp(GpuHighPercent, 10, 100),
+        GpuClearPercent = Math.Clamp(Math.Min(GpuClearPercent, GpuHighPercent - 1), 0, 99),
         MaxEvents = Math.Clamp(MaxEvents, 100, 100_000),
     };
 }
@@ -126,6 +135,12 @@ public sealed class SlowdownDetector
             : sys.DiskPerSec < _options.DiskBusyBytesPerSec * 0.6;
         Track(EventKind.DiskBusy, diskBusy, diskClear, sys.DiskActivePercent ?? sys.DiskPerSec, now, snapshot,
             _options.SustainFor, () => ("Disk is busy", "The disk was busy for a sustained period."), TopDisk);
+
+        if (sys.GpuPercent is { } gpu)
+        {
+            Track(EventKind.HighGpu, gpu >= _options.GpuHighPercent, gpu < _options.GpuClearPercent, gpu, now, snapshot,
+                _options.SustainFor, () => ("GPU is busy", $"GPU use stayed above {_options.GpuHighPercent:0}%."), TopGpu);
+        }
 
         TrackHogs(snapshot, now);
         TrackGrowth(snapshot, now);
@@ -326,6 +341,10 @@ public sealed class SlowdownDetector
         .OrderByDescending(p => _cpuAccumulator.GetValueOrDefault(p.Key))
         .Take(3).Where(p => p.CpuPercent > 0.5)
         .Select(p => new Culprit(p.Name, p.Pid, p.CpuPercent)).ToList();
+
+    private static IReadOnlyList<Culprit> TopGpu(Snapshot s) => s.Processes
+        .Where(p => p.GpuPercent > 0.5).OrderByDescending(p => p.GpuPercent).Take(3)
+        .Select(p => new Culprit(p.Name, p.Pid, p.GpuPercent ?? 0)).ToList();
 
     private static IReadOnlyList<Culprit> TopMemory(Snapshot s) => s.Processes
         .OrderByDescending(p => p.PrivateBytes).Take(3)

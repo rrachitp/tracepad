@@ -14,6 +14,7 @@ public sealed class SystemMonitor : IDisposable
     private readonly Lock _gate = new();
     private readonly Dictionary<ProcessKey, RingBuffer<double>> _processCpu = [];
     private readonly RingBuffer<SystemStats> _history;
+    private readonly AlertEngine _alerts = new();
     private CancellationTokenSource? _cts;
     private Task? _loop;
     private PeriodicTimer? _timer;
@@ -39,6 +40,16 @@ public sealed class SystemMonitor : IDisposable
     public event EventHandler<Snapshot>? Updated;
 
     public event EventHandler<Exception>? SampleFailed;
+
+    public event EventHandler<Alert>? AlertRaised;
+
+    public void SetAlertRules(IReadOnlyList<AlertRule> rules)
+    {
+        lock (_gate)
+        {
+            _alerts.Rules = rules;
+        }
+    }
 
     public int IntervalMs
     {
@@ -88,6 +99,7 @@ public sealed class SystemMonitor : IDisposable
     {
         var raw = _source.Capture();
         Snapshot snapshot;
+        IReadOnlyList<Alert> alerts = [];
         lock (_gate)
         {
             var baseline = !_rates.HasBaseline;
@@ -112,10 +124,19 @@ public sealed class SystemMonitor : IDisposable
             }
 
             Detector.Observe(snapshot, baseline);
+            if (!baseline)
+            {
+                alerts = _alerts.Evaluate(Detector.Events, snapshot.System.Timestamp);
+            }
+
             Latest = snapshot;
         }
 
         Updated?.Invoke(this, snapshot);
+        foreach (var alert in alerts)
+        {
+            AlertRaised?.Invoke(this, alert);
+        }
         return snapshot;
     }
 

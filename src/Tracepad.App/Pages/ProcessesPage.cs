@@ -17,11 +17,12 @@ using Tracepad.Core.Sampling;
 
 namespace Tracepad.App.Pages;
 
-public enum SortColumn { Name, Pid, Cpu, Memory, Disk, Network, Threads }
+public enum SortColumn { Name, Pid, Cpu, Memory, Gpu, Disk, Network, Threads }
 
 public sealed class ProcessesPage : IPage
 {
-    public const string Columns = "*,72,84,100,100,100,72";
+    private const string ColumnsWithGpu = "*,72,84,100,72,100,100,72";
+    private const string ColumnsWithoutGpu = "*,72,84,100,0,100,100,72";
 
     private readonly AppState _state;
     private readonly ObservableCollection<ProcessRow> _rows = [];
@@ -40,6 +41,7 @@ public sealed class ProcessesPage : IPage
     public ProcessesPage(AppState state)
     {
         _state = state;
+        HasGpu = state.Monitor.Source.Features.HasFlag(SourceFeatures.Gpu);
         _tree = state.Settings.TreeView;
         _search = new TextBox { PlaceholderText = "Search by name, PID or path", Width = 300 };
         _search.InnerLeftContent = Ui.Icon(IconData.Search, 16);
@@ -120,11 +122,11 @@ public sealed class ProcessesPage : IPage
 
     private Grid BuildHeader()
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), Margin = new Thickness(0, 0, 0, 4), Height = 36 };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(HasGpu ? ColumnsWithGpu : ColumnsWithoutGpu), Margin = new Thickness(0, 0, 0, 4), Height = 36 };
         (SortColumn Column, string Label)[] cols =
         [
             (SortColumn.Name, "Name"), (SortColumn.Pid, "PID"), (SortColumn.Cpu, "CPU"), (SortColumn.Memory, "Memory"),
-            (SortColumn.Disk, "Disk"), (SortColumn.Network, "Network"), (SortColumn.Threads, "Threads"),
+            (SortColumn.Gpu, "GPU"), (SortColumn.Disk, "Disk"), (SortColumn.Network, "Network"), (SortColumn.Threads, "Threads"),
         ];
         for (var i = 0; i < cols.Length; i++)
         {
@@ -142,6 +144,7 @@ public sealed class ProcessesPage : IPage
             button.Width = double.NaN;
             button.Height = double.NaN;
             button.Click += (_, _) => SetSort(column);
+            button.IsVisible = column != SortColumn.Gpu || HasGpu;
             Avalonia.Automation.AutomationProperties.SetName(button, "Sort by " + label);
             Grid.SetColumn(button, i);
             grid.Children.Add(button);
@@ -156,7 +159,7 @@ public sealed class ProcessesPage : IPage
         foreach (var button in grid.Children.OfType<Button>())
         {
             var column = (SortColumn)button.Tag!;
-            var label = Ui.Text(column switch { SortColumn.Pid => "PID", SortColumn.Cpu => "CPU", _ => column.ToString() }, "label");
+            var label = Ui.Text(column switch { SortColumn.Pid => "PID", SortColumn.Cpu => "CPU", SortColumn.Gpu => "GPU", _ => column.ToString() }, "label");
             var panel = Ui.HStack(4, label);
             if (column == _sort)
             {
@@ -190,7 +193,7 @@ public sealed class ProcessesPage : IPage
 
     private Grid BuildRow()
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns) };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(HasGpu ? ColumnsWithGpu : ColumnsWithoutGpu) };
         grid.Bind(Layoutable.HeightProperty, grid.GetResourceObservable("s.row"));
 
         var chevron = new Button
@@ -250,7 +253,7 @@ public sealed class ProcessesPage : IPage
         Grid.SetColumn(heat, 2);
         grid.Children.Add(heat);
 
-        string[] cells = [nameof(ProcessRow.PidText), nameof(ProcessRow.CpuText), nameof(ProcessRow.MemoryText), nameof(ProcessRow.DiskText),
+        string[] cells = [nameof(ProcessRow.PidText), nameof(ProcessRow.CpuText), nameof(ProcessRow.MemoryText), nameof(ProcessRow.GpuText), nameof(ProcessRow.DiskText),
             nameof(ProcessRow.NetworkText), nameof(ProcessRow.ThreadsText)];
         for (var i = 0; i < cells.Length; i++)
         {
@@ -263,6 +266,7 @@ public sealed class ProcessesPage : IPage
                 text.Classes.Add("muted");
             }
 
+            text.IsVisible = cells[i] != nameof(ProcessRow.GpuText) || HasGpu;
             Grid.SetColumn(text, i + 1);
             grid.Children.Add(text);
         }
@@ -314,6 +318,7 @@ public sealed class ProcessesPage : IPage
             SortColumn.Pid => (a, b) => a.Stats.Pid.CompareTo(b.Stats.Pid),
             SortColumn.Cpu => (a, b) => Cpu(a).CompareTo(Cpu(b)),
             SortColumn.Memory => (a, b) => Mem(a).CompareTo(Mem(b)),
+            SortColumn.Gpu => (a, b) => (a.Stats.GpuPercent ?? 0).CompareTo(b.Stats.GpuPercent ?? 0),
             SortColumn.Disk => (a, b) => (a.Stats.DiskPerSec ?? 0).CompareTo(b.Stats.DiskPerSec ?? 0),
             SortColumn.Network => (a, b) => (a.Stats.NetPerSec ?? 0).CompareTo(b.Stats.NetPerSec ?? 0),
             _ => (a, b) => a.Stats.Threads.CompareTo(b.Stats.Threads),
@@ -382,7 +387,7 @@ public sealed class ProcessesPage : IPage
             row.Update(r.Node.Stats, r.Depth, r.HasChildren, r.Expanded,
                 collapsedGroup ? r.Node.TotalCpu : r.Node.Stats.CpuPercent,
                 collapsedGroup ? r.Node.TotalWorkingSet : r.Node.Stats.WorkingSet,
-                r.Node.Descendants, hasNetwork);
+                r.Node.Descendants, hasNetwork, HasGpu);
             if (row.AvatarBackground is null)
             {
                 row.RefreshAvatar(dark);
@@ -495,6 +500,8 @@ public sealed class ProcessesPage : IPage
 
     internal double[] CpuHistory(ProcessKey key) => _state.Monitor.ProcessCpuHistory(key);
 
+    internal bool HasGpu { get; }
+
     internal bool HasNetwork => _state.Monitor.Source.Features.HasFlag(SourceFeatures.ProcessNetwork);
 
     private async Task ExportAsync()
@@ -571,6 +578,8 @@ public sealed class ProcessesPage : IPage
                 ("Working set", Format.Bytes(stats.WorkingSet)),
                 ("Private memory", Format.Bytes(stats.PrivateBytes)),
                 ("Disk", stats.DiskPerSec is { } d ? Format.Rate(d) : "Not available"),
+                ("GPU", _page.HasGpu && stats.GpuPercent is { } g ? Format.Percent(g) : "Not available"),
+                ("GPU memory", _page.HasGpu && stats.GpuMemory is { } gm ? Format.Bytes(gm) : "Not available"),
                 ("Network", _page.HasNetwork && stats.NetPerSec is { } n ? Format.Rate(n) : "Needs administrator"),
                 ("Threads", stats.Threads.ToString(System.Globalization.CultureInfo.InvariantCulture)),
                 ("Started", stats.StartTime?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) ?? "Unknown"),

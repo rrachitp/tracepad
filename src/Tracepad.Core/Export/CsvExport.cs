@@ -27,13 +27,14 @@ public static class CsvExport
         ArgumentNullException.ThrowIfNull(processes);
         var sb = new StringBuilder();
         sb.AppendLine(Line("pid", "parent_pid", "name", "cpu_percent", "working_set_bytes", "private_bytes", "disk_bytes_per_sec",
-            "network_bytes_per_sec", "threads", "start_time_utc", "path"));
+            "network_bytes_per_sec", "threads", "start_time_utc", "path", "gpu_percent", "gpu_memory_bytes"));
         foreach (var p in processes)
         {
             sb.AppendLine(Line(p.Pid.ToString(CultureInfo.InvariantCulture), p.ParentPid.ToString(CultureInfo.InvariantCulture), p.Name,
                 N(p.CpuPercent), p.WorkingSet.ToString(CultureInfo.InvariantCulture), p.PrivateBytes.ToString(CultureInfo.InvariantCulture),
                 p.DiskPerSec is { } d ? N(d) : "", p.NetPerSec is { } n ? N(n) : "", p.Threads.ToString(CultureInfo.InvariantCulture),
-                p.StartTime?.ToString("O", CultureInfo.InvariantCulture), p.Path));
+                p.StartTime?.ToString("O", CultureInfo.InvariantCulture), p.Path, p.GpuPercent is { } g ? N(g) : "",
+                p.GpuMemory?.ToString(CultureInfo.InvariantCulture)));
         }
 
         return sb.ToString();
@@ -44,13 +45,14 @@ public static class CsvExport
         ArgumentNullException.ThrowIfNull(history);
         var sb = new StringBuilder();
         sb.AppendLine(Line("time_utc", "cpu_percent", "memory_used_bytes", "memory_total_bytes", "disk_read_bytes_per_sec",
-            "disk_write_bytes_per_sec", "disk_active_percent", "net_send_bytes_per_sec", "net_receive_bytes_per_sec", "processes", "threads"));
+            "disk_write_bytes_per_sec", "disk_active_percent", "net_send_bytes_per_sec", "net_receive_bytes_per_sec", "processes", "threads", "gpu_percent"));
         foreach (var s in history)
         {
             sb.AppendLine(Line(s.Timestamp.ToString("O", CultureInfo.InvariantCulture), N(s.CpuPercent),
                 s.MemoryUsed.ToString(CultureInfo.InvariantCulture), s.MemoryTotal.ToString(CultureInfo.InvariantCulture), N(s.DiskReadPerSec),
                 N(s.DiskWritePerSec), s.DiskActivePercent is { } a ? N(a) : "", N(s.NetSendPerSec), N(s.NetReceivePerSec),
-                s.ProcessCount.ToString(CultureInfo.InvariantCulture), s.ThreadCount.ToString(CultureInfo.InvariantCulture)));
+                s.ProcessCount.ToString(CultureInfo.InvariantCulture), s.ThreadCount.ToString(CultureInfo.InvariantCulture),
+                s.GpuPercent is { } g ? N(g) : ""));
         }
 
         return sb.ToString();

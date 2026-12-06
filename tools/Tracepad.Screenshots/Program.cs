@@ -17,7 +17,8 @@ AppBuilder.Configure<App>()
     .SetupWithoutStarting();
 
 var app = Application.Current!;
-using var state = new AppState(app, new DemoSource(), store: null, demo: true, autoStart: false);
+using var state = new AppState(app, new DemoSource(), store: null, demo: true, autoStart: false, history: App.CreateHistory(demo: true));
+state.Tray = new PreviewTray();
 for (var i = 0; i < 76; i++)
 {
     state.Monitor.SampleOnce();
@@ -27,13 +28,18 @@ var window = new MainWindow(state) { Width = size.Item1, Height = size.Item2 };
 window.Show();
 Pump();
 
-string[] pages = args.Length > 3 ? args[3].Split(',') : ["overview", "processes", "startup", "timeline", "settings"];
+string[] pages = args.Length > 3 ? args[3].Split(',') : ["overview", "processes", "startup", "timeline-week", "settings"];
 foreach (var mode in new[] { ThemeMode.Light, ThemeMode.Dark })
 {
     state.Update(s => s with { Appearance = s.Appearance with { Mode = mode, Motion = MotionPref.None } });
     foreach (var page in pages)
     {
-        window.Navigate(page);
+        window.Navigate(page.Replace("-week", "", StringComparison.Ordinal).Replace("-end", "", StringComparison.Ordinal));
+        if (page == "timeline-week")
+        {
+            window.GetLogicalDescendantsOfType<Avalonia.Controls.RadioButton>().Single(r => (string?)r.Content == "Last 7 days").IsChecked = true;
+        }
+
         if (page == "processes")
         {
             var list = window.GetLogicalDescendantsOfType<Avalonia.Controls.ListBox>().First();
@@ -42,6 +48,13 @@ foreach (var mode in new[] { ThemeMode.Light, ThemeMode.Dark })
 
         state.Monitor.SampleOnce();
         Pump();
+        if (page.EndsWith("-end", StringComparison.Ordinal))
+        {
+            var scroller = window.GetLogicalDescendantsOfType<Avalonia.Controls.ScrollViewer>().First(v => v.IsEffectivelyVisible);
+            scroller.Offset = new Vector(0, scroller.Extent.Height);
+            Pump();
+        }
+
         var frame = window.CaptureRenderedFrame();
         var file = Path.Combine(output, $"{page}-{mode.ToString().ToLowerInvariant()}.png");
 #pragma warning disable CS0618
@@ -57,6 +70,34 @@ static void Pump()
     {
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+    }
+}
+
+/// <summary>Stands in for the Windows notification-area icon so Settings shows what Windows users see.</summary>
+internal sealed class PreviewTray : Tracepad.App.Platform.ITrayIcon
+{
+    public event EventHandler? OpenRequested { add { } remove { } }
+
+    public event EventHandler? PauseToggled { add { } remove { } }
+
+    public event EventHandler? QuitRequested { add { } remove { } }
+
+    public event EventHandler? NotificationClicked { add { } remove { } }
+
+    public bool SupportsNotifications => true;
+
+    public void SetTooltip(string text)
+    {
+    }
+
+    public void SetPaused(bool paused)
+    {
+    }
+
+    public bool Notify(string title, string message, bool warning) => true;
+
+    public void Dispose()
+    {
     }
 }
 

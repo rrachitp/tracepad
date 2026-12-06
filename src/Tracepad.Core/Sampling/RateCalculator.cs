@@ -57,7 +57,7 @@ public sealed class RateCalculator
 
             var start = p.StartTicks > 0 ? new DateTimeOffset(p.StartTicks, TimeSpan.Zero) : (DateTimeOffset?)null;
             var stat = new ProcessStats(p.Key, p.ParentPid, p.Name, p.Path, cpu, p.WorkingSet, p.PrivateBytes, disk, net,
-                p.Threads, start);
+                p.Threads, start, p.GpuPercent is { } g ? Clamp(g, 0, 100) : null, p.GpuMemory);
             stats.Add(stat);
             if (prev is not null && old is null)
             {
@@ -91,7 +91,8 @@ public sealed class RateCalculator
         }
 
         return new SystemStats(cur.Timestamp, cpu, cur.MemoryTotal, Math.Clamp(cur.MemoryUsed, 0, Math.Max(0, cur.MemoryTotal)),
-            read, write, cur.DiskActivePercent is { } a ? Clamp(a, 0, 100) : null, send, recv, processCount, threads);
+            read, write, cur.DiskActivePercent is { } a ? Clamp(a, 0, 100) : null, send, recv, processCount, threads,
+            cur.GpuPercent is { } g ? Clamp(g, 0, 100) : null);
     }
 
     private static double PerSecond(long now, long before, double seconds) => now < before ? 0 : (now - before) / seconds;

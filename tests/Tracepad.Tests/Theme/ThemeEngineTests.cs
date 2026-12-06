@@ -113,8 +113,8 @@ public sealed class ThemeEngineTests
         {
             var prefs = new AppearancePrefs { Mode = dark ? ThemeMode.Dark : ThemeMode.Light, ColorVision = vision };
             var tokens = ThemeTokens.Generate(ThemeResolver.Resolve(prefs, new OsSignals()));
-            Assert.Equal(4, tokens.Series.Count);
-            Assert.Equal(4, tokens.Series.Distinct().Count());
+            Assert.Equal(5, tokens.Series.Count);
+            Assert.Equal(5, tokens.Series.Distinct().Count());
             foreach (var color in tokens.Series)
             {
                 Assert.True(Contrast.RatioOfArgb(color, tokens["surface-container-low"]) >= 3.0);

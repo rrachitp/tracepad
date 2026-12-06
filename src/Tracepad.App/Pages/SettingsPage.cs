@@ -21,6 +21,7 @@ public sealed class SettingsPage : IPage
     private readonly StackPanel _seriesPreview = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     private readonly TextBlock _surfaceNote = Ui.Wrap("", "caption");
     private readonly TextBlock _textScaleValue = Ui.Text("", "num");
+    private readonly TextBlock _historySize = Ui.Text("", "num");
     private bool _syncing;
 
     public SettingsPage(AppState state)
@@ -112,9 +113,14 @@ public sealed class SettingsPage : IPage
             v => _state.Update(x => x with { MemoryAlertPercent = v }), "High memory threshold");
         var lifecycle = Ui.Switch(s.ShowLifecycleEvents, on => _state.Update(x => x with { ShowLifecycleEvents = on }), "Record process starts and exits");
         var confirm = Ui.Switch(s.ConfirmEndTask, on => _state.Update(x => x with { ConfirmEndTask = on }), "Confirm before ending a task");
+        var savedDays = Ui.Segmented<int>([(0, "Off"), (1, "1 day"), (7, "7 days"), (30, "30 days")], s.HistoryDays,
+            v => _state.Update(x => x with { HistoryDays = v }), "Save history for");
+        var clearHistory = Ui.Button("Clear", IconData.Delete, "outlined", () => _ = ClearHistoryAsync());
         var monitoring = Ui.VStack(14,
             Ui.Row("Sample every", interval),
-            Ui.Row("Keep history for", history),
+            Ui.Row("Show live history for", history),
+            Ui.Row("Save history for", savedDays, "Minute summaries and slowdowns are kept on this PC so the timeline survives restarts."),
+            Ui.Row("Saved history", Ui.HStack(12, _historySize, clearHistory)),
             Ui.Row("High CPU alert at", cpuAlert, "A slowdown is recorded when overall CPU stays above this for 5 seconds."),
             Ui.Row("High memory alert at", memAlert),
             Ui.Row("Record process starts and exits", lifecycle),
@@ -136,6 +142,8 @@ public sealed class SettingsPage : IPage
             Ui.Card(appearance, "Appearance", Ui.Icon(IconData.Color, 20).Res(PathIcon.ForegroundProperty, "b.on-surface-variant")),
             Ui.Card(accessibility, "Accessibility", Ui.Icon(IconData.Accessibility, 20).Res(PathIcon.ForegroundProperty, "b.on-surface-variant")),
             Ui.Card(monitoring, "Monitoring", Ui.Icon(IconData.Pulse, 20).Res(PathIcon.ForegroundProperty, "b.on-surface-variant")),
+            Ui.Card(new NotificationSettings(state).View, "Notifications and background",
+                Ui.Icon(IconData.Alert, 20).Res(PathIcon.ForegroundProperty, "b.on-surface-variant")),
             Ui.Card(about, "About", Ui.Icon(IconData.Info, 20).Res(PathIcon.ForegroundProperty, "b.on-surface-variant")));
         content.MaxWidth = 920;
         content.HorizontalAlignment = HorizontalAlignment.Left;
@@ -152,7 +160,34 @@ public sealed class SettingsPage : IPage
     {
     }
 
-    public void OnShown() => Sync();
+    public void OnShown()
+    {
+        Sync();
+        RefreshHistorySize();
+    }
+
+    private void RefreshHistorySize()
+    {
+        var store = _state.History?.Store;
+        _historySize.Text = store is null ? "Not available" : Core.Format.Bytes(store.SizeBytes());
+        _historySize.VerticalAlignment = VerticalAlignment.Center;
+    }
+
+    private async Task ClearHistoryAsync()
+    {
+        if (_state.History is not { } recorder || _state.Dialogs is not { } dialogs)
+        {
+            return;
+        }
+
+        if (await dialogs.ConfirmAsync("Clear saved history?", "Minute summaries and slowdowns saved on this PC will be deleted. " +
+                "The current session stays on screen.", "Clear history", destructive: true))
+        {
+            recorder.Store.Clear();
+            RefreshHistorySize();
+            _state.Toasts?.Show("Saved history cleared.", ToastKind.Success);
+        }
+    }
 
     private void SetAppearance(Func<AppearancePrefs, AppearancePrefs> change)
     {
@@ -230,8 +265,8 @@ public sealed class SettingsPage : IPage
         }
 
         _seriesPreview.Children.Clear();
-        string[] names = ["CPU", "Memory", "Disk", "Network"];
-        for (var i = 0; i < 4; i++)
+        string[] names = ["CPU", "Memory", "Disk", "Network", "GPU"];
+        for (var i = 0; i < names.Length; i++)
         {
             var dot = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7) }.Res(Border.BackgroundProperty, "b.series" + i);
             _seriesPreview.Children.Add(Ui.HStack(6, dot, Ui.Text(names[i], "caption")));

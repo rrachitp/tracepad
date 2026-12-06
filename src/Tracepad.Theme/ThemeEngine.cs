@@ -167,8 +167,9 @@ public sealed class ThemeTokens
             : new StatusColor(colors["error"], colors["on-error"], colors["error-container"], colors["on-error-container"]);
 
         uint[] seriesBase = theme.ColorVision == ColorVision.Default
-            ? [colors["primary"], colors["tertiary"], Blend.Harmonize(0xFFD97706, theme.SeedArgb), Blend.Harmonize(0xFF0D9488, theme.SeedArgb)]
-            : [0xFF0072B2, 0xFFE69F00, 0xFF56B4E9, 0xFFD55E00];
+            ? [colors["primary"], colors["tertiary"], Blend.Harmonize(0xFFD97706, theme.SeedArgb), Blend.Harmonize(0xFF0D9488, theme.SeedArgb),
+                Blend.Harmonize(0xFF65A30D, theme.SeedArgb)]
+            : [0xFF0072B2, 0xFFE69F00, 0xFF56B4E9, 0xFFD55E00, 0xFFCC79A7];
         var seriesTone = theme.IsDark ? 72.0 : 46.0;
         var series = seriesBase.Select((c, i) =>
         {

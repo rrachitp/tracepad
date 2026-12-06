@@ -5,15 +5,16 @@
 ![Avalonia 12](https://img.shields.io/badge/UI-Avalonia%2012-8B44AC)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-A Windows system monitor that explains slowdowns. tracepad shows CPU, memory, disk and network use per process,
+A Windows system monitor that explains slowdowns. tracepad shows CPU, memory, GPU, disk and network use per process,
 draws the process tree, manages startup apps, and keeps a **slowdown timeline**: when the PC is under sustained
-pressure, it records what happened and which processes were busiest at the time.
+pressure, it records what happened and which processes were busiest at the time. It can keep recording from the
+notification area, save a week of history, and send you a Windows notification when a slowdown starts.
 
 | | Light | Dark |
 |---|---|---|
 | Overview | ![Overview, light](docs/screenshots/overview-light.png) | ![Overview, dark](docs/screenshots/overview-dark.png) |
 | Processes | ![Processes, light](docs/screenshots/processes-light.png) | ![Processes, dark](docs/screenshots/processes-dark.png) |
-| Timeline | ![Timeline, light](docs/screenshots/timeline-light.png) | ![Timeline, dark](docs/screenshots/timeline-dark.png) |
+| Timeline (last 7 days) | ![Timeline, light](docs/screenshots/timeline-week-light.png) | ![Timeline, dark](docs/screenshots/timeline-week-dark.png) |
 | Settings | ![Settings, light](docs/screenshots/settings-light.png) | ![Settings, dark](docs/screenshots/settings-dark.png) |
 
 Screenshots are rendered from the app itself with the built-in demo data (`tools/Tracepad.Screenshots`).
@@ -22,11 +23,15 @@ Screenshots are rendered from the app itself with the built-in demo data (`tools
 
 | Area | What you get |
 |---|---|
-| Overview | Live CPU, memory, disk and network tiles with sparklines; 10-minute history charts with hover read-outs; top processes; recent slowdowns |
+| Overview | Live CPU, memory, GPU, disk and network tiles with sparklines; 10-minute history charts with hover read-outs; top processes; recent slowdowns |
 | Processes | Tree or flat list, search by name/PID/path, sort by any column, CPU heat shading, grouped totals for collapsed parents, details pane with a per-process CPU history, end task, open file location, CSV export |
 | Slowdown timeline | Detects sustained high CPU, memory pressure and disk saturation (with hysteresis so short spikes are ignored), single processes hogging the CPU, steady memory growth, and process starts/exits; each event names the busiest processes |
+| GPU | Per-process GPU use (the busiest engine, as in Task Manager) and dedicated GPU memory, a GPU tile and chart, and a "GPU is busy" slowdown; hidden automatically when the GPU counters aren't available |
+| Alerts and notifications | Rules like "CPU stays high for 1 minute" or "blender starts", each with a cooldown; shown as Windows notifications when tracepad isn't in front and as in-app messages otherwise |
+| Saved history | Minute summaries (average, peak, top 3 processes) and every slowdown saved per day on this PC; the timeline can show this session, the last 24 hours or the last 7 days; kept for 1, 7 or 30 days |
+| Background mode | Optional notification-area icon with Open, Pause and Quit; closing the window keeps recording (sampling slows to every 2 s while hidden); can start hidden |
 | Startup apps | Registry Run keys (user, machine, 32-bit) and both Startup folders, with publisher, missing-file warnings and on/off toggles that work the same way as Task Manager |
-| Windows data | Toolhelp snapshots, process times, memory and I/O counters, PDH disk counters (throughput and active time), and ETW per-process network tracing when run as administrator |
+| Windows data | Toolhelp snapshots, process times, memory and I/O counters, PDH disk and GPU counters, and ETW per-process network tracing when run as administrator |
 | Appearance | Material You dynamic colour: light, dark or system; 12 accents, a custom colour or your Windows accent; six palette styles; optional Mica background on Windows 11 |
 | Accessibility | Contrast levels (follows Windows high contrast), reduced or no motion, reduce transparency, bold focus rings, text size 87.5–150%, density, colour-vision-safe status and chart colours, statuses always paired with an icon and a word, full keyboard use |
 | CLI | `tracepad-cli` for snapshots, slowdown watching, startup listing and CSV export |
@@ -52,7 +57,7 @@ selected process, `F5` refreshes startup apps.
 ## CLI
 
 ```bat
-tracepad-cli snapshot --top 10 --sort memory
+tracepad-cli snapshot --top 10 --sort memory      :: or cpu, gpu, disk
 tracepad-cli watch --seconds 120
 tracepad-cli export history --out history.csv --seconds 60
 tracepad-cli startup
@@ -72,6 +77,9 @@ flowchart LR
     R -->|Snapshot| M[SystemMonitor<br/>background sampler, history]
     M --> T[ProcessTree]
     M --> S[SlowdownDetector]
+    S --> A[AlertEngine<br/>rules, cooldowns]
+    A --> N[Notifications<br/>tray icon or in-app]
+    M --> H[HistoryRecorder<br/>minute summaries] --> HS[(Day files<br/>JSON Lines)]
     M --> X[CsvExport]
     M --> UI[Avalonia UI<br/>pages, charts]
     M --> CLI[tracepad-cli]
@@ -84,9 +92,10 @@ flowchart LR
 tracepad/
 ├── src/
 │   ├── Tracepad.Theme/        # Material Color Utilities port, resolver, tokens (no UI)
-│   ├── Tracepad.Core/         # sources, sampling, analysis, startup, export, settings (no UI)
-│   │   └── Sources/Windows/   # P/Invoke, PDH, ETW, registry startup items
-│   ├── Tracepad.App/          # Avalonia desktop app (Kit/ = shared UI kit, Pages/ = screens)
+│   ├── Tracepad.Core/         # sources, sampling, analysis, alerts, startup, export, settings (no UI)
+│   │   ├── Sources/Windows/   # P/Invoke, PDH disk and GPU counters, ETW, registry startup items
+│   │   └── Storage/           # saved history (day files) and the recorder that writes them
+│   ├── Tracepad.App/          # Avalonia desktop app (Kit/ = UI kit, Pages/ = screens, Platform/ = tray icon)
 │   └── Tracepad.Cli/          # tracepad-cli
 ├── tests/Tracepad.Tests/      # xUnit v3: theme, core, CLI, headless UI tests
 ├── tools/
@@ -115,6 +124,16 @@ tracepad/
   deleting Run entries or shortcuts.
 - **Slowdowns need to be sustained.** A condition must hold for 5 s to open an event and clear for 3 s to close it,
   with a lower "clear" threshold (hysteresis). Momentary spikes stay off the timeline.
+- **GPU use is the busiest engine.** Windows reports utilisation per GPU engine (3D, copy, video decode and so
+  on). Like Task Manager, tracepad shows a process's busiest engine rather than the sum, which can pass 100% and
+  means little; the system figure is the busiest engine overall.
+- **Notifications through the notification-area icon.** An unpackaged desktop app can't send Windows toast
+  notifications without extra runtimes or a Start-menu shortcut. Windows 10 and 11 show a notification-area
+  icon's balloon messages as regular notifications, so the same small Win32 icon that offers Open, Pause and Quit
+  delivers alerts too. Each rule fires at most once per slowdown and once per cooldown.
+- **History is plain files.** One JSON Lines file per day in `%LOCALAPPDATA%\tracepad\history`, append-only and capped
+  at 8 MB. A damaged line is skipped, not fatal. Only finished slowdowns and minute summaries are saved, not process
+  starts and exits, so a week takes a few hundred KB. A database would only pay off for complex queries.
 - **Network per process needs elevation.** Windows only provides it through a kernel ETW session, which needs
   administrator rights. tracepad asks only when you choose to restart elevated.
 
@@ -124,7 +143,7 @@ tracepad/
 dotnet restore Tracepad.slnx
 dotnet format Tracepad.slnx --verify-no-changes   # lint (style, naming, analyzers)
 dotnet build Tracepad.slnx -c Release             # warnings are errors
-dotnet test tests/Tracepad.Tests                  # 82 tests (1 is Windows-only, 1 is Linux-only)
+dotnet test tests/Tracepad.Tests                  # 112 tests (1 is Windows-only, 1 is Linux-only)
 dotnet run --project tools/Tracepad.Screenshots -- docs/screenshots
 ```
 

@@ -14,6 +14,7 @@ internal static partial class Native
     public const uint ProcessQueryLimitedInformation = 0x1000;
     public const uint ProcessTerminate = 0x0001;
     public const uint PdhFmtDouble = 0x00000200;
+    public const uint PdhFmtNoCap100 = 0x00008000;
 
     [InlineArray(260)]
     public struct PathBuffer
@@ -140,6 +141,9 @@ internal static partial class Native
 
     [LibraryImport("pdh.dll")]
     public static partial uint PdhGetFormattedCounterValue(nint counter, uint format, out uint type, out PdhFmtCounterValue value);
+
+    [LibraryImport("pdh.dll", EntryPoint = "PdhGetFormattedCounterArrayW")]
+    public static partial uint PdhGetFormattedCounterArray(nint counter, uint format, ref uint bufferSize, out uint itemCount, nint buffer);
 
     [LibraryImport("pdh.dll")]
     public static partial uint PdhCloseQuery(nint query);

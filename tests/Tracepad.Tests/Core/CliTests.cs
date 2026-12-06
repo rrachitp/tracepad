@@ -64,6 +64,7 @@ public sealed class CliTests
     public async Task HelpAndVersionSucceed()
     {
         Assert.Equal(0, (await Run("--help")).Code);
-        Assert.Contains("0.1.0", (await Run("--version")).Out, StringComparison.Ordinal);
+        var version = typeof(Tracepad.Core.Format).Assembly.GetName().Version!.ToString(3);
+        Assert.Contains(version, (await Run("--version")).Out, StringComparison.Ordinal);
     }
 }

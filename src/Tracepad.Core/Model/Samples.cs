@@ -17,7 +17,9 @@ public sealed record RawProcess(
     long? IoWriteBytes,
     int Threads,
     string? Path = null,
-    long? NetBytes = null)
+    long? NetBytes = null,
+    double? GpuPercent = null,
+    long? GpuMemory = null)
 {
     public ProcessKey Key => new(Pid, StartTicks);
 }
@@ -33,7 +35,8 @@ public sealed record RawSystem(
     double? DiskActivePercent,
     long NetSentBytes,
     long NetReceivedBytes,
-    int LogicalProcessors);
+    int LogicalProcessors,
+    double? GpuPercent = null);
 
 public sealed record RawSnapshot(RawSystem System, IReadOnlyList<RawProcess> Processes, TimeSpan Monotonic);
 
@@ -46,6 +49,7 @@ public enum SourceFeatures
     DiskActiveTime = 4,
     StartupToggle = 8,
     EndProcess = 16,
+    Gpu = 32,
 }
 
 public sealed record SystemStats(
@@ -59,7 +63,8 @@ public sealed record SystemStats(
     double NetSendPerSec,
     double NetReceivePerSec,
     int ProcessCount,
-    int ThreadCount)
+    int ThreadCount,
+    double? GpuPercent = null)
 {
     public double MemoryPercent => MemoryTotal <= 0 ? 0 : 100.0 * MemoryUsed / MemoryTotal;
 
@@ -79,7 +84,9 @@ public sealed record ProcessStats(
     double? DiskPerSec,
     double? NetPerSec,
     int Threads,
-    DateTimeOffset? StartTime)
+    DateTimeOffset? StartTime,
+    double? GpuPercent = null,
+    long? GpuMemory = null)
 {
     public int Pid => Key.Pid;
 }

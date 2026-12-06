@@ -32,7 +32,7 @@ public sealed class DemoSource : ISystemSource, IProcessController, IStartupSour
 
     public SourceFeatures Features => SourceFeatures.ProcessDiskIo | SourceFeatures.ProcessNetwork |
                                       SourceFeatures.DiskActiveTime | SourceFeatures.StartupToggle |
-                                      SourceFeatures.EndProcess;
+                                      SourceFeatures.EndProcess | SourceFeatures.Gpu;
 
     public IReadOnlyList<string> Notes { get; } = ["Demo mode shows simulated data. Nothing on this PC is changed."];
 
@@ -50,6 +50,7 @@ public sealed class DemoSource : ISystemSource, IProcessController, IStartupSour
             double totalCpu = 0;
             long used = 6L * 1024 * 1024 * 1024;
             double diskActive = 4;
+            double gpuTotal = 0;
             foreach (var p in _processes)
             {
                 if (_ended.Contains(p.Pid) || !p.AliveAt(t))
@@ -71,8 +72,11 @@ public sealed class DemoSource : ISystemSource, IProcessController, IStartupSour
                 _diskWrite += (long)(io * 0.3);
                 _netReceived += (long)(net * 0.8);
                 _netSent += (long)(net * 0.2);
+                var gpu = p.GpuAt(t);
+                gpuTotal += gpu;
                 procs.Add(new RawProcess(p.Pid, p.ParentPid, p.Name, BootTicks + TimeSpan.FromSeconds(p.StartAt).Ticks,
-                    TimeSpan.FromSeconds(p.CpuSeconds), mem, (long)(mem * 0.82), p.Io, p.Io / 3, p.Threads, p.Path, p.Net));
+                    TimeSpan.FromSeconds(p.CpuSeconds), mem, (long)(mem * 0.82), p.Io, p.Io / 3, p.Threads, p.Path, p.Net,
+                    gpu, p.GpuMemoryMb > 0 ? (long)(p.GpuMemoryMb * 1024 * 1024) : 0));
             }
 
             totalCpu = Math.Min(100, totalCpu + 1.5);
@@ -80,7 +84,7 @@ public sealed class DemoSource : ISystemSource, IProcessController, IStartupSour
             _cpuBusy += (long)(10_000_000L * Cores * totalCpu / 100.0);
             var now = new DateTimeOffset(BootTicks, TimeSpan.Zero) + TimeSpan.FromMinutes(42) + TimeSpan.FromSeconds(t);
             var system = new RawSystem(now, _cpuBusy, _cpuTotal, MemoryTotal, Math.Min(used, MemoryTotal), _diskRead,
-                _diskWrite, Math.Min(100, diskActive), _netSent, _netReceived, Cores);
+                _diskWrite, Math.Min(100, diskActive), _netSent, _netReceived, Cores, Math.Min(100, gpuTotal + 0.8));
             return new RawSnapshot(system, procs, TimeSpan.FromSeconds(t));
         }
     }
@@ -161,13 +165,14 @@ public sealed class DemoSource : ISystemSource, IProcessController, IStartupSour
             new(1588, 940, "svchost.exe", win + "svchost.exe", 0.3, 54, 0.4, 31),
             new(2012, 940, "MsMpEng.exe", @"C:\ProgramData\Microsoft\Windows Defender\Platform\MsMpEng.exe", 0.8, 290, 3, 44),
             new(2240, 940, "spoolsv.exe", win + "spoolsv.exe", 0, 14, 0, 9),
-            new(3316, 3290, "explorer.exe", @"C:\Windows\explorer.exe", 0.9, 186, 0.3, 96),
+            new(1402, 796, "dwm.exe", win + "dwm.exe", 0.6, 120, 0, 18) { Gpu = 2.5, GpuMemoryMb = 210 },
+            new(3316, 3290, "explorer.exe", @"C:\Windows\explorer.exe", 0.9, 186, 0.3, 96) { Gpu = 0.3, GpuMemoryMb = 40 },
             new(4120, 3316, "Code.exe", pf + @"Microsoft VS Code\Code.exe", 1.8, 410, 0.4, 42) { Wave = 0.9 },
             new(4188, 4120, "Code.exe", pf + @"Microsoft VS Code\Code.exe", 2.2, 620, 0.2, 28),
             new(4232, 4120, "Code.exe", pf + @"Microsoft VS Code\Code.exe", 0.6, 240, 0.1, 19),
             new(4300, 4120, "node.exe", pf + @"nodejs\node.exe", 0.9, 360, 0.6, 14) { GrowthMbPerSec = 9 },
             new(5016, 3316, "chrome.exe", pf + @"Google\Chrome\Application\chrome.exe", 1.4, 380, 0.5, 51, 0.9),
-            new(5102, 5016, "chrome.exe", pf + @"Google\Chrome\Application\chrome.exe", 3.1, 520, 0.1, 24, 1.6) { Wave = 2.5 },
+            new(5102, 5016, "chrome.exe", pf + @"Google\Chrome\Application\chrome.exe", 3.1, 520, 0.1, 24, 1.6) { Wave = 2.5, Gpu = 3.5, GpuMemoryMb = 380 },
             new(5144, 5016, "chrome.exe", pf + @"Google\Chrome\Application\chrome.exe", 0.7, 310, 0, 18, 0.3),
             new(5190, 5016, "chrome.exe", pf + @"Google\Chrome\Application\chrome.exe", 0.4, 210, 0, 16),
             new(5233, 5016, "chrome.exe", pf + @"Google\Chrome\Application\chrome.exe", 0.2, 140, 0, 14),
@@ -180,6 +185,10 @@ public sealed class DemoSource : ISystemSource, IProcessController, IStartupSour
             new(8012, 940, "SearchIndexer.exe", win + "SearchIndexer.exe", 0.2, 44, 1.2, 17) { SpikeFrom = 70, SpikeTo = 85, SpikeIo = 140 },
             new(8840, 8012, "SearchProtocolHost.exe", win + "SearchProtocolHost.exe", 0.4, 16, 0.6, 8) { StartAt = 2540, LiveFor = 18, Period = 45 },
             new(9104, 940, "OneDrive.exe", @"C:\Users\Rachit\AppData\Local\Microsoft\OneDrive\OneDrive.exe", 0.3, 120, 0.8, 26, 1.1),
+            new(9512, 3316, "blender.exe", pf + @"Blender Foundation\Blender 4.2\blender.exe", 0.4, 900, 0.1, 52)
+            {
+                Gpu = 0.5, GpuMemoryMb = 2400, SpikeFrom = 58, SpikeTo = 110, SpikeCpu = 12, SpikeGpu = 94,
+            },
             new(9320, 3316, "tracepad.exe", @"C:\Users\Rachit\Apps\tracepad\tracepad.exe", 0.6, 92, 0, 23),
         };
         foreach (var p in list.Where(p => p.StartAt == 0))
@@ -237,6 +246,9 @@ public sealed class DemoSource : ISystemSource, IProcessController, IStartupSour
         public int SpikeTo { get; init; } = -1;
         public double SpikeCpu { get; init; }
         public double SpikeIo { get; init; }
+        public double Gpu { get; init; }
+        public double GpuMemoryMb { get; init; }
+        public double SpikeGpu { get; init; }
         public double CpuSeconds { get; set; }
         public long Io { get; set; }
         public long Net { get; set; }
@@ -286,6 +298,16 @@ public sealed class DemoSource : ISystemSource, IProcessController, IStartupSour
             }
 
             return (long)(mb * 1024 * 1024);
+        }
+
+        public double GpuAt(int t)
+        {
+            if (Spiking(t) && SpikeGpu > 0)
+            {
+                return Math.Clamp(SpikeGpu + Math.Sin(t * 0.8) * 4, 0, 100);
+            }
+
+            return Gpu <= 0 ? 0 : Math.Max(0, Gpu * (1 + Math.Sin(t * 0.3 + Pid) * 0.4));
         }
 
         public long NetAt(int t) => (long)(Math.Max(0, netMb * (1 + Math.Sin(t * 0.7 + Pid * 0.5))) * 1024 * 1024);

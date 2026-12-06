@@ -12,6 +12,7 @@ public sealed class ProcessRow : ObservableObject
     private string _cpuText = "";
     private string _memoryText = "";
     private string _diskText = "";
+    private string _gpuText = "";
     private string _networkText = "";
     private string _threadsText = "";
     private string _countText = "";
@@ -43,6 +44,8 @@ public sealed class ProcessRow : ObservableObject
 
     public string MemoryText { get => _memoryText; private set => SetProperty(ref _memoryText, value); }
 
+    public string GpuText { get => _gpuText; private set => SetProperty(ref _gpuText, value); }
+
     public string DiskText { get => _diskText; private set => SetProperty(ref _diskText, value); }
 
     public string NetworkText { get => _networkText; private set => SetProperty(ref _networkText, value); }
@@ -65,7 +68,7 @@ public sealed class ProcessRow : ObservableObject
 
     public IBrush? AvatarForeground { get => _avatarForeground; private set => SetProperty(ref _avatarForeground, value); }
 
-    public void Update(ProcessStats stats, int depth, bool hasChildren, bool expanded, double cpu, long memory, int descendants, bool hasNetwork)
+    public void Update(ProcessStats stats, int depth, bool hasChildren, bool expanded, double cpu, long memory, int descendants, bool hasNetwork, bool hasGpu = false)
     {
         var nameChanged = Name != stats.Name;
         Stats = stats;
@@ -74,6 +77,7 @@ public sealed class ProcessRow : ObservableObject
         SortMemory = memory;
         CpuText = Format.Percent(cpu);
         MemoryText = Format.Bytes(memory);
+        GpuText = hasGpu && stats.GpuPercent is { } g ? Format.Percent(g) : "–";
         DiskText = stats.DiskPerSec is { } d ? (d < 1 ? "0 B/s" : Format.Rate(d)) : "–";
         NetworkText = hasNetwork && stats.NetPerSec is { } n ? (n < 1 ? "0 B/s" : Format.Rate(n)) : "–";
         ThreadsText = stats.Threads.ToString(System.Globalization.CultureInfo.InvariantCulture);

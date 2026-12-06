@@ -20,6 +20,18 @@ public sealed record AppSettings
     public double CpuAlertPercent { get; init; } = 85;
     public double MemoryAlertPercent { get; init; } = 90;
     public string LastPage { get; init; } = "overview";
+    public bool NotificationsEnabled { get; init; } = true;
+    public bool CloseToTray { get; init; }
+    public bool StartMinimized { get; init; }
+    public bool TrayHintShown { get; init; }
+    public int HistoryDays { get; init; } = 7;
+    public IReadOnlyList<AlertRule> AlertRules { get; init; } = DefaultAlertRules();
+
+    public static IReadOnlyList<AlertRule> DefaultAlertRules() =>
+    [
+        new AlertRule { Id = "default-cpu", Kind = EventKind.HighCpu, MinDurationSeconds = 60, CooldownMinutes = 15 },
+        new AlertRule { Id = "default-memory", Kind = EventKind.MemoryPressure, MinDurationSeconds = 30, CooldownMinutes = 15 },
+    ];
 
     public AppSettings Sanitized() => this with
     {
@@ -27,9 +39,12 @@ public sealed record AppSettings
         Appearance = (Appearance ?? new AppearancePrefs()).Sanitized(),
         SampleIntervalMs = Math.Clamp(SampleIntervalMs, SystemMonitor.MinIntervalMs, SystemMonitor.MaxIntervalMs),
         HistoryMinutes = Math.Clamp(HistoryMinutes, 1, 60),
+        HistoryDays = Math.Clamp(HistoryDays, 0, 90),
         CpuAlertPercent = double.IsFinite(CpuAlertPercent) ? Math.Clamp(CpuAlertPercent, 50, 100) : 85,
         MemoryAlertPercent = double.IsFinite(MemoryAlertPercent) ? Math.Clamp(MemoryAlertPercent, 50, 100) : 90,
         LastPage = LastPage is "overview" or "processes" or "startup" or "timeline" or "settings" ? LastPage : "overview",
+        AlertRules = (AlertRules ?? []).Where(r => r is not null).Select(r => r.Sanitized()).DistinctBy(r => r.Id)
+            .Take(AlertRule.MaxRules).ToList(),
     };
 
     public DetectorOptions ToDetectorOptions() => new()

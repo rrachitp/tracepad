@@ -21,6 +21,7 @@ public sealed class MainWindow : Window
     private readonly Button _themeToggle;
     private readonly Grid _titleBar;
     private IPage _current;
+    private bool _quitting;
 
     public MainWindow(AppState state)
     {
@@ -90,7 +91,52 @@ public sealed class MainWindow : Window
         state.Theme.Changed += (_, _) => ApplyTheme();
         ApplyTheme();
         KeyDown += OnKeyDown;
-        Closing += (_, _) => _state.Update(s => s with { LastPage = _current.Key });
+        Closing += OnClosingWindow;
+        state.IsWindowActive = () => IsVisible && IsActive && WindowState != WindowState.Minimized;
+    }
+
+    /// <summary>When false (the app manages the state's lifetime), closing the window doesn't dispose the state.</summary>
+    public bool DisposeStateOnClose { get; set; } = true;
+
+    /// <summary>Lets the window close for real instead of hiding to the tray.</summary>
+    public void AllowClose() => _quitting = true;
+
+    public void ShowFromTray(string? page = null)
+    {
+        if (!IsVisible)
+        {
+            Show();
+        }
+
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+        _state.SetBackground(false);
+        if (page is not null)
+        {
+            Navigate(page);
+        }
+    }
+
+    private void OnClosingWindow(object? sender, WindowClosingEventArgs e)
+    {
+        _state.Update(s => s with { LastPage = _current.Key });
+        if (_quitting || !_state.Settings.CloseToTray || _state.Tray is null)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        Hide();
+        _state.SetBackground(true);
+        if (!_state.Settings.TrayHintShown)
+        {
+            _state.Tray.Notify("tracepad is still running", "It keeps recording in the notification area. Right-click the icon to quit.", false);
+            _state.Update(s => s with { TrayHintShown = true });
+        }
     }
 
     public IPage CurrentPage => _current;
@@ -187,6 +233,9 @@ public sealed class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
-        _state.Dispose();
+        if (DisposeStateOnClose)
+        {
+            _state.Dispose();
+        }
     }
 }

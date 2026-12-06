@@ -15,6 +15,7 @@ public sealed class WindowsSource : ISystemSource, IProcessController
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly Dictionary<ProcessKey, string?> _pathCache = [];
     private readonly PdhDiskCounters? _disk;
+    private readonly PdhGpuCounters? _gpu;
     private readonly EtwNetworkMonitor? _network;
     private readonly List<string> _notes = [];
     private TimeSpan _lastDiskSample;
@@ -28,6 +29,12 @@ public sealed class WindowsSource : ISystemSource, IProcessController
         if (_disk is null)
         {
             _notes.Add("Disk activity counters are unavailable, so disk totals come from process I/O.");
+        }
+
+        _gpu = PdhGpuCounters.TryCreate();
+        if (_gpu is null)
+        {
+            _notes.Add("GPU counters are unavailable on this PC, so GPU use isn't shown.");
         }
 
         if (IsElevated)
@@ -53,6 +60,7 @@ public sealed class WindowsSource : ISystemSource, IProcessController
     public SourceFeatures Features =>
         SourceFeatures.ProcessDiskIo | SourceFeatures.EndProcess | SourceFeatures.StartupToggle |
         (_disk is null ? SourceFeatures.None : SourceFeatures.DiskActiveTime) |
+        (_gpu is null ? SourceFeatures.None : SourceFeatures.Gpu) |
         (_network is null ? SourceFeatures.None : SourceFeatures.ProcessNetwork);
 
     public IReadOnlyList<string> Notes => _notes;
@@ -64,7 +72,8 @@ public sealed class WindowsSource : ISystemSource, IProcessController
     public RawSnapshot Capture()
     {
         var monotonic = _clock.Elapsed;
-        var processes = EnumerateProcesses();
+        var gpu = _gpu?.Read();
+        var processes = EnumerateProcesses(gpu);
         Native.GetSystemTimes(out var idle, out var kernel, out var user);
         var total = kernel + user;
         var busy = total - idle;
@@ -89,11 +98,11 @@ public sealed class WindowsSource : ISystemSource, IProcessController
         var (sent, received) = NetworkTotals();
         var system = new RawSystem(DateTimeOffset.UtcNow, busy, total, (long)mem.TotalPhys,
             (long)(mem.TotalPhys - mem.AvailPhys), (long)_diskRead, (long)_diskWrite, active, sent, received,
-            Environment.ProcessorCount);
+            Environment.ProcessorCount, gpu?.SystemPercent);
         return new RawSnapshot(system, processes, monotonic);
     }
 
-    private List<RawProcess> EnumerateProcesses()
+    private List<RawProcess> EnumerateProcesses(GpuUsage? gpu)
     {
         var result = new List<RawProcess>(400);
         using var snapshot = Native.CreateToolhelp32Snapshot(Native.Th32csSnapProcess, 0);
@@ -152,7 +161,9 @@ public sealed class WindowsSource : ISystemSource, IProcessController
             }
 
             result.Add(new RawProcess(pid, (int)entry.ParentProcessId, name, start, TimeSpan.FromTicks(cpu), workingSet,
-                privateBytes, ioRead, ioWrite, (int)entry.Threads, path, _network?.BytesFor(pid)));
+                privateBytes, ioRead, ioWrite, (int)entry.Threads, path, _network?.BytesFor(pid),
+                gpu is null ? null : gpu.PercentByPid.GetValueOrDefault(pid),
+                gpu is null ? null : gpu.MemoryByPid.GetValueOrDefault(pid)));
         }
 
         if (_pathCache.Count > 4096)
@@ -237,6 +248,7 @@ public sealed class WindowsSource : ISystemSource, IProcessController
     public void Dispose()
     {
         _disk?.Dispose();
+        _gpu?.Dispose();
         _network?.Dispose();
     }
 }

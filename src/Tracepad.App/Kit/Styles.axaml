@@ -48,6 +48,10 @@
   <Style Selector="Border.card.hc">
     <Setter Property="BorderBrush" Value="{DynamicResource b.outline}" />
   </Style>
+  <Style Selector="Border.row">
+    <Setter Property="Background" Value="{DynamicResource b.surface-container}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource r.md}" />
+  </Style>
   <Style Selector="Border.banner">
     <Setter Property="Background" Value="{DynamicResource b.secondary-container}" />
     <Setter Property="CornerRadius" Value="{DynamicResource r.md}" />
