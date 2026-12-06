@@ -1,0 +1,13 @@
+bin/
+obj/
+dist/
+artifacts/
+TestResults/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+*.swp
+*.tmp
+node_modules/

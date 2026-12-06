@@ -1,0 +1,310 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="{DynamicResource f.family}" />
+    <Setter Property="FontSize" Value="{DynamicResource f.body}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface}" />
+  </Style>
+
+  <Style Selector="TextBlock.display">
+    <Setter Property="FontSize" Value="{DynamicResource f.display}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.title">
+    <Setter Property="FontSize" Value="{DynamicResource f.2xl}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.heading">
+    <Setter Property="FontSize" Value="{DynamicResource f.lg}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.label">
+    <Setter Property="FontSize" Value="{DynamicResource f.sm}" />
+    <Setter Property="FontWeight" Value="Medium" />
+  </Style>
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface-variant}" />
+  </Style>
+  <Style Selector="TextBlock.caption">
+    <Setter Property="FontSize" Value="{DynamicResource f.xs}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface-variant}" />
+  </Style>
+  <Style Selector="TextBlock.num">
+    <Setter Property="FontFeatures" Value="+tnum" />
+  </Style>
+  <Style Selector="TextBlock.mono">
+    <Setter Property="FontFamily" Value="{DynamicResource f.mono}" />
+    <Setter Property="FontSize" Value="{DynamicResource f.sm}" />
+  </Style>
+
+  <Style Selector="Border.card">
+    <Setter Property="Background" Value="{DynamicResource b.surface-container-low}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource b.outline-variant}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource r.lg}" />
+    <Setter Property="Padding" Value="{DynamicResource p.card}" />
+  </Style>
+  <Style Selector="Border.card.hc">
+    <Setter Property="BorderBrush" Value="{DynamicResource b.outline}" />
+  </Style>
+  <Style Selector="Border.banner">
+    <Setter Property="Background" Value="{DynamicResource b.secondary-container}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource r.md}" />
+    <Setter Property="Padding" Value="14,10" />
+  </Style>
+  <Style Selector="Border.banner TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-secondary-container}" />
+  </Style>
+  <Style Selector="Border.banner PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-secondary-container}" />
+  </Style>
+
+  <Style Selector="Border.chip">
+    <Setter Property="Background" Value="{DynamicResource b.surface-container-high}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource r.sm}" />
+    <Setter Property="Padding" Value="8,3" />
+  </Style>
+  <Style Selector="Border.chip TextBlock">
+    <Setter Property="FontSize" Value="{DynamicResource f.xs}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface-variant}" />
+  </Style>
+  <Style Selector="Border.chip.warning">
+    <Setter Property="Background" Value="{DynamicResource b.warning-container}" />
+  </Style>
+  <Style Selector="Border.chip.warning TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-warning-container}" />
+  </Style>
+  <Style Selector="Border.chip.warning PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-warning-container}" />
+  </Style>
+  <Style Selector="Border.chip.danger">
+    <Setter Property="Background" Value="{DynamicResource b.danger-container}" />
+  </Style>
+  <Style Selector="Border.chip.danger TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-danger-container}" />
+  </Style>
+  <Style Selector="Border.chip.danger PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-danger-container}" />
+  </Style>
+  <Style Selector="Border.chip.success">
+    <Setter Property="Background" Value="{DynamicResource b.success-container}" />
+  </Style>
+  <Style Selector="Border.chip.success TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-success-container}" />
+  </Style>
+  <Style Selector="Border.chip.success PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-success-container}" />
+  </Style>
+  <Style Selector="Border.chip.info">
+    <Setter Property="Background" Value="{DynamicResource b.secondary-container}" />
+  </Style>
+  <Style Selector="Border.chip.info TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-secondary-container}" />
+  </Style>
+  <Style Selector="Border.chip.info PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-secondary-container}" />
+  </Style>
+
+  <Style Selector="Button">
+    <Setter Property="CornerRadius" Value="{DynamicResource r.full}" />
+    <Setter Property="MinHeight" Value="{DynamicResource s.control}" />
+    <Setter Property="Padding" Value="16,0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Background" Value="{DynamicResource b.surface-container-high}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface}" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource b.surface-container-highest}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface}" />
+  </Style>
+  <Style Selector="Button.filled">
+    <Setter Property="Background" Value="{DynamicResource b.primary}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-primary}" />
+  </Style>
+  <Style Selector="Button.filled:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource b.primary-hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-primary}" />
+  </Style>
+  <Style Selector="Button.tonal">
+    <Setter Property="Background" Value="{DynamicResource b.secondary-container}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-secondary-container}" />
+  </Style>
+  <Style Selector="Button.tonal:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource b.secondary-container-hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-secondary-container}" />
+  </Style>
+  <Style Selector="Button.outlined">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource b.primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource b.outline}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Button.outlined:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource b.primary-hover-layer}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.primary}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource b.outline}" />
+  </Style>
+  <Style Selector="Button.danger">
+    <Setter Property="Background" Value="{DynamicResource b.danger}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-danger}" />
+  </Style>
+  <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource b.danger-hover}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-danger}" />
+  </Style>
+  <Style Selector="Button.icon">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Width" Value="{DynamicResource s.control}" />
+    <Setter Property="Height" Value="{DynamicResource s.control}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface-variant}" />
+  </Style>
+  <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource b.hover-layer}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface}" />
+  </Style>
+  <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource b.disabled-container}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.disabled-content}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource b.disabled-container}" />
+  </Style>
+  <Style Selector="Button.icon:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector=":is(Control)">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border BorderBrush="{DynamicResource b.focus}" BorderThickness="{DynamicResource s.focus}"
+                CornerRadius="{DynamicResource r.md}" Margin="-3" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="RadioButton.segment">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="seg" Background="{TemplateBinding Background}" BorderBrush="{DynamicResource b.outline}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                Padding="{TemplateBinding Padding}" MinHeight="{DynamicResource s.control}">
+          <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <PathIcon Name="check" Data="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" Width="14" Height="14" IsVisible="False"
+                      Foreground="{TemplateBinding Foreground}" />
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                              VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface}" />
+    <Setter Property="BorderThickness" Value="1,1,0,1" />
+    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="FontSize" Value="{DynamicResource f.sm}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="RadioButton.segment.first">
+    <Setter Property="CornerRadius" Value="20,0,0,20" />
+  </Style>
+  <Style Selector="RadioButton.segment.last">
+    <Setter Property="CornerRadius" Value="0,20,20,0" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="RadioButton.segment.first.last">
+    <Setter Property="CornerRadius" Value="20" />
+  </Style>
+  <Style Selector="RadioButton.segment:pointerover">
+    <Setter Property="Background" Value="{DynamicResource b.hover-layer}" />
+  </Style>
+  <Style Selector="RadioButton.segment:checked">
+    <Setter Property="Background" Value="{DynamicResource b.secondary-container}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-secondary-container}" />
+  </Style>
+  <Style Selector="RadioButton.segment:checked /template/ PathIcon#check">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <Style Selector="TextBox">
+    <Setter Property="CornerRadius" Value="{DynamicResource r.md}" />
+    <Setter Property="MinHeight" Value="{DynamicResource s.control}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource b.surface-container-lowest}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource b.outline}" />
+  </Style>
+  <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource b.surface-container-lowest}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource b.on-surface-variant}" />
+  </Style>
+  <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource b.surface-container-lowest}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource b.primary}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector="ComboBox">
+    <Setter Property="CornerRadius" Value="{DynamicResource r.md}" />
+    <Setter Property="MinHeight" Value="{DynamicResource s.control}" />
+    <Setter Property="Background" Value="{DynamicResource b.surface-container-lowest}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource b.outline}" />
+  </Style>
+  <Style Selector="ToolTip">
+    <Setter Property="Background" Value="{DynamicResource b.inverse-surface}" />
+    <Setter Property="Foreground" Value="{DynamicResource b.inverse-on-surface}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource r.sm}" />
+  </Style>
+  <Style Selector="ScrollViewer">
+    <Setter Property="AllowAutoHide" Value="True" />
+  </Style>
+
+  <Style Selector="ListBox.rows">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource r.sm}" />
+    <Setter Property="Margin" Value="0,1" />
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource b.hover-layer}" />
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource b.secondary-container}" />
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem:selected TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-secondary-container}" />
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem:selected PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-secondary-container}" />
+  </Style>
+
+  <Style Selector="Button.navitem">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource r.md}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface-variant}" />
+  </Style>
+  <Style Selector="Button.navitem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface}" />
+  </Style>
+  <Style Selector="Button.navitem.active">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-surface}" />
+  </Style>
+  <Style Selector="Button.navitem.active PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource b.on-secondary-container}" />
+  </Style>
+  <Style Selector="Button.navitem.active TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+</Styles>

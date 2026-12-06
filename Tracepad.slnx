@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Tracepad.App/Tracepad.App.csproj" />
+    <Project Path="src/Tracepad.Cli/Tracepad.Cli.csproj" />
+    <Project Path="src/Tracepad.Core/Tracepad.Core.csproj" />
+    <Project Path="src/Tracepad.Theme/Tracepad.Theme.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Tracepad.Tests/Tracepad.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Tracepad.Screenshots/Tracepad.Screenshots.csproj" />
+  </Folder>
+</Solution>

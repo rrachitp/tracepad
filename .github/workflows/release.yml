@@ -1,0 +1,31 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Test
+        run: dotnet test tests/Tracepad.Tests -c Release
+      - name: Publish
+        shell: pwsh
+        run: |
+          dotnet publish src/Tracepad.App/Tracepad.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist/tracepad
+          dotnet publish src/Tracepad.Cli/Tracepad.Cli.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist/tracepad
+          Remove-Item dist/tracepad/*.pdb -ErrorAction SilentlyContinue
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md dist/tracepad
+          Compress-Archive -Path dist/tracepad/* -DestinationPath "tracepad-${{ github.ref_name }}-win-x64.zip"
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" "tracepad-${{ github.ref_name }}-win-x64.zip" --draft --generate-notes
